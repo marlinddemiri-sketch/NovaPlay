@@ -1,1 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>NovaPlay</title>
+<style>
+*{box-sizing:border-box}
+body{
+  margin:0;background:#100d1c;color:white;
+  font-family:Arial,sans-serif;
+  display:flex;justify-content:center;align-items:center;
+  min-height:100vh;padding:20px
+}
+.panel{
+  width:100%;max-width:390px;padding:28px;
+  background:#211a32;border:1px solid #914cff;
+  border-radius:18px;text-align:center
+}
+h1{color:#bd83ff}
+input,button{
+  width:100%;padding:13px;margin:7px 0;
+  border-radius:9px;border:0;font-size:15px
+}
+input{background:#342a48;color:white}
+button{background:#914cff;color:white;font-weight:bold}
+button:active{opacity:.8}
+#status{color:#c9a8ff;font-size:13px}
+#account{display:none}
+</style>
+</head>
+<body>
 
+<div class="panel">
+  <h1>NOVAPLAY</h1>
+  <p>Your next gaming world starts here.</p>
+
+  <div id="auth">
+    <input id="username" placeholder="Username (for registration)">
+    <input id="email" type="email" placeholder="Email">
+    <input id="password" type="password" placeholder="Password">
+
+    <button id="register">Create account</button>
+    <button id="login">Log in</button>
+  </div>
+
+  <div id="account">
+    <h2>Welcome to NovaPlay!</h2>
+    <p id="player"></p>
+    <p id="role"></p>
+    <button id="logout">Log out</button>
+  </div>
+
+  <p id="status">Connecting...</p>
+</div>
+
+<script type="module">
+import { initializeApp }
+from "https://www.gstatic.com/firebasejs/11.10.0/firebase-app.js";
+
+import {
+  getAuth,
+  createUserWithEmailAndPassword,
+  signInWithEmailAndPassword,
+  onAuthStateChanged,
+  signOut,
+  getIdTokenResult
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-auth.js";
+
+import {
+  getFirestore,
+  doc,
+  getDoc,
+  setDoc,
+  serverTimestamp
+} from "https://www.gstatic.com/firebasejs/11.10.0/firebase-firestore.js";
+
+const firebaseConfig = {
+  apiKey: "AIzaSyBFxtw9TDCVLTkUS6f-b3vNIcWyJ8gOeQo",
+  authDomain: "novaplay-69d5c.firebaseapp.com",
+  projectId: "novaplay-69d5c",
+  storageBucket: "novaplay-69d5c.firebasestorage.app",
+  messagingSenderId: "633950785686",
+  appId: "1:633950785686:web:274b1c8ab3ee572938b2b7",
+  measurementId: "G-PFHV51NTZT"
+};
+
+const app = initializeApp(firebaseConfig);
+const auth = getAuth(app);
+const db = getFirestore(app);
+
+const $ = id => document.getElementById(id);
+const status = message => $("status").textContent = message;
+
+$("register").onclick = async () => {
+  const username = $("username").value.trim();
+  const email = $("email").value.trim();
+  const password = $("password").value;
+
+  if (!username || !email || !password) {
+    status("Fill in all fields.");
+    return;
+  }
+
+  try {
+    status("Creating account...");
+
+    const result = await createUserWithEmailAndPassword(
+      auth, email, password
+    );
+
+    await setDoc(doc(db, "users", result.user.uid), {
+      username,
+      avatar: {
+        skin: "#ffd09a",
+        shirt: "#914cff",
+        pants: "#33415e"
+      },
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp()
+    });
+
+    status("Account created!");
+  } catch (error) {
+    status(error.message);
+  }
+};
+
+$("login").onclick = async () => {
+  try {
+    status("Logging in...");
+    await signInWithEmailAndPassword(
+      auth,
+      $("email").value.trim(),
+      $("password").value
+    );
+  } catch (error) {
+    status(error.message);
+  }
+};
+
+onAuthStateChanged(auth, async user => {
+  if (!user) {
+    $("auth").style.display = "block";
+    $("account").style.display = "none";
+    status("Not logged in.");
+    return;
+  }
+
+  try {
+    const profileRef = doc(db, "users", user.uid);
+    const profile = await getDoc(profileRef);
+
+    if (!profile.exists()) {
+      status("Player profile not found.");
+      return;
+    }
+
+    const token = await getIdTokenResult(user, true);
+    const isOwner = token.claims.owner === true;
+
+    $("auth").style.display = "none";
+    $("account").style.display = "block";
+    $("player").textContent =
+      "Username: " + profile.data().username;
+
+    $("role").textContent =
+      isOwner ? "Owner" : "User";
+
+    status("Cloud account connected!");
+  } catch (error) {
+    status(error.message);
+  }
+});
+
+$("logout").onclick = () => signOut(auth);
+</script>
+</body>
+</html>
